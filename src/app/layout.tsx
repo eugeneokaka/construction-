@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ClerkProvider, SignInButton, SignUpButton, UserButton, Show } from '@clerk/nextjs'
 import "./globals.css";
+import { ConvexClientProvider } from "./ConvexClientProvider";
+import { OfflineBanner } from "./OfflineBanner";
+import { SyncManager } from "./SyncManager";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,11 +27,32 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en">
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      >
+        <ClerkProvider>
+          <OfflineBanner />
+          <header className="flex justify-between items-center p-6 border-b-2 border-black bg-white">
+            <h1 className="text-2xl font-bold tracking-tight uppercase text-black">Firm OS</h1>
+            <div>
+              <Show when="signed-out">
+                <SignInButton />
+                <SignUpButton />
+              </Show>
+              <Show when="signed-in">
+                <UserButton />
+              </Show>
+            </div>
+          </header>
+          <main className="max-w-6xl mx-auto p-6">
+            <ConvexClientProvider>
+              <SyncManager />
+              {children}
+            </ConvexClientProvider>
+          </main>
+        </ClerkProvider>
+      </body>
     </html>
   );
 }
