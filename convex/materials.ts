@@ -13,13 +13,14 @@ export const getMaterialsByProject = query({
     return await Promise.all(
       materials.map(async (mat) => {
         const enteredByUser = await ctx.db.get(mat.enteredBy);
+
         return {
           ...mat,
-          enteredByName: enteredByUser 
-            ? `${enteredByUser.firstName} ${enteredByUser.lastName}` 
+          enteredByName: enteredByUser
+            ? `${enteredByUser.firstName} ${enteredByUser.lastName}`
             : "Unknown",
         };
-      })
+      }),
     );
   },
 });
@@ -33,10 +34,14 @@ export const createMaterial = mutation({
     purchasedFrom: v.string(),
     purchaserName: v.optional(v.string()),
     projectId: v.id("projects"),
-    clerkId: v.string(), // We look up the real user by clerkId
+    clerkId: v.string(),
     notes: v.optional(v.string()),
     synced: v.boolean(),
+
+    // Add timestamp from frontend (optional, defaults to now if missing)
+    createdAt: v.optional(v.number()),
   },
+
   handler: async (ctx, args) => {
     const user = await ctx.db
       .query("users")
@@ -45,6 +50,24 @@ export const createMaterial = mutation({
 
     if (!user) {
       throw new Error("User not found");
+    }
+
+    // Check for duplicate timestamp
+    const existingMaterials = await ctx.db
+      .query("materials")
+      .withIndex("by_project", (q) => q.eq("projectId", args.projectId))
+      .collect();
+
+    const timestamp = args.createdAt ?? Date.now();
+
+    const duplicate = existingMaterials.find(
+      (mat) => mat.createdAt === timestamp,
+    );
+
+    if (duplicate) {
+      console.log("Duplicate material detected");
+
+      return duplicate._id;
     }
 
     return await ctx.db.insert("materials", {
@@ -58,7 +81,9 @@ export const createMaterial = mutation({
       enteredBy: user._id,
       notes: args.notes,
       synced: args.synced,
-      createdAt: Date.now(),
+
+      // Use frontend timestamp or generate one
+      createdAt: timestamp,
     });
   },
 });

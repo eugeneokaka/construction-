@@ -133,6 +133,7 @@ export default function ProjectPage() {
               material.notes,
 
             synced: true,
+            createdAt: material.createdAt || Date.now(),
           });
         } catch (err) {
           console.error(

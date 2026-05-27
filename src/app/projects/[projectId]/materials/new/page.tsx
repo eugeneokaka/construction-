@@ -13,11 +13,11 @@ export default function AddMaterialPage() {
   const router = useRouter();
   const params = useParams();
   const projectId = params.projectId as Id<"projects">;
-  
+
   const { isLoaded, isSignedIn, user } = useUser();
   const project = useQuery(api.projects.getProject, { projectId });
   const createMaterial = useMutation(api.materials.createMaterial);
-  
+
   // Cache project name locally so we can show it offline
   const [cachedProjectName, setCachedProjectName] = useState<string>("");
   useEffect(() => {
@@ -46,13 +46,13 @@ export default function AddMaterialPage() {
   // Only block on project loading if we have no cached name AND Convex hasn't returned null
   if (project === undefined && !cachedProjectName) return <div className="p-8 text-center font-bold uppercase tracking-widest">Loading...</div>;
   if (project === null) return <div className="p-8 text-center font-bold uppercase tracking-widest">Project Not Found</div>;
-  
+
   const displayProjectName = project?.name || cachedProjectName;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    
+
     console.log("Submit clicked. navigator.onLine is:", navigator.onLine);
 
     const payload = {
@@ -110,7 +110,7 @@ export default function AddMaterialPage() {
           Cancel
         </Link>
       </div>
-      
+
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
           <label className="block text-sm font-bold uppercase tracking-widest mb-2">Material Name</label>
@@ -194,7 +194,7 @@ export default function AddMaterialPage() {
             placeholder="e.g. John Doe"
           />
         </div>
-        
+
         <div>
           <label className="block text-sm font-bold uppercase tracking-widest mb-2">Notes <span className="text-gray-400 font-normal">(Optional)</span></label>
           <textarea
@@ -205,7 +205,7 @@ export default function AddMaterialPage() {
             placeholder="Any extra details..."
           />
         </div>
-        
+
         <button
           type="submit"
           disabled={isSubmitting}

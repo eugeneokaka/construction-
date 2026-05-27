@@ -6,49 +6,30 @@ import OnlineCreateProject from "./OnlineCreateProject";
 import OfflineCreateProject from "./offlineCreateProject";
 
 export default function CreateProjectPage() {
-  const [isOffline, setIsOffline] =
-    useState(false);
+  const [isOffline, setIsOffline] = useState(false);
 
-  const [mounted, setMounted] =
-    useState(false);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
 
     const updateStatus = () => {
-      console.log(
-        "Internet status:",
-        navigator.onLine
-          ? "ONLINE"
-          : "OFFLINE"
-      );
-      console.log(navigator)
+      console.log("Internet status:", navigator.onLine ? "ONLINE" : "OFFLINE");
+      console.log(navigator);
 
       setIsOffline(!navigator.onLine);
     };
 
     updateStatus();
 
-    window.addEventListener(
-      "online",
-      updateStatus
-    );
+    window.addEventListener("online", updateStatus);
 
-    window.addEventListener(
-      "offline",
-      updateStatus
-    );
+    window.addEventListener("offline", updateStatus);
 
     return () => {
-      window.removeEventListener(
-        "online",
-        updateStatus
-      );
+      window.removeEventListener("online", updateStatus);
 
-      window.removeEventListener(
-        "offline",
-        updateStatus
-      );
+      window.removeEventListener("offline", updateStatus);
     };
   }, []);
 
@@ -68,11 +49,7 @@ export default function CreateProjectPage() {
         </div>
       )}
 
-      {isOffline ? (
-        <OfflineCreateProject />
-      ) : (
-        <OnlineCreateProject />
-      )}
+      {isOffline ? <OfflineCreateProject /> : <OnlineCreateProject />}
     </>
   );
 }

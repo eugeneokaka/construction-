@@ -32,6 +32,7 @@ export const useOfflineSync = (
             clerkId: material.clerkId,
             notes: material.notes,
             synced: true,
+            createdAt: material.createdAt || Date.now(),
           });
         } catch (error) {
           console.error(`Sync failed for ${material.materialName}`, error);
