@@ -17,22 +17,6 @@ export default function ProjectPage() {
     { projectId }
   );
 
-  if (project === undefined) {
-    return (
-      <div className="p-12 text-center font-bold uppercase tracking-widest text-gray-400">
-        Loading Project...
-      </div>
-    );
-  }
-
-  if (project === null) {
-    return (
-      <div className="p-12 text-center font-bold uppercase tracking-widest">
-        Project Not Found
-      </div>
-    );
-  }
-
   const stats = useMemo(() => {
     const list = materials || [];
     if (list.length === 0) return null;
@@ -58,6 +42,22 @@ export default function ProjectPage() {
     (sum, mat) => sum + mat.cost,
     0
   );
+
+  if (project === undefined) {
+    return (
+      <div className="p-12 text-center font-bold uppercase tracking-widest text-gray-400">
+        Loading Project...
+      </div>
+    );
+  }
+
+  if (project === null) {
+    return (
+      <div className="p-12 text-center font-bold uppercase tracking-widest">
+        Project Not Found
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-12">
