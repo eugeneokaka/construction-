@@ -1,10 +1,10 @@
 "use client";
 
-import { useQuery, useMutation } from "convex/react";
+import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useMemo } from "react";
 import { Id } from "../../../../convex/_generated/dataModel";
 
 export default function ProjectPage() {
@@ -12,163 +12,10 @@ export default function ProjectPage() {
   const projectId = params.projectId as Id<"projects">;
 
   const project = useQuery(api.projects.getProject, { projectId });
-  const dbMaterials = useQuery(
+  const materials = useQuery(
     api.materials.getMaterialsByProject,
     { projectId }
   );
-
-  const createMaterial = useMutation(api.materials.createMaterial);
-
-  const [offlineMaterials, setOfflineMaterials] = useState<any[]>([]);
-  const [isOffline, setIsOffline] = useState(false);
-
-  // LOAD OFFLINE MATERIALS
-  useEffect(() => {
-    const loadOffline = () => {
-      const queueStr = localStorage.getItem(
-        "offline_materials_queue"
-      );
-
-      if (queueStr) {
-        try {
-          const queue: any[] = JSON.parse(queueStr);
-
-          setOfflineMaterials(
-            queue.filter(
-              (m) => m.projectId === projectId
-            )
-          );
-        } catch (e) {
-          console.error(
-            "Failed to parse offline queue",
-            e
-          );
-        }
-      } else {
-        setOfflineMaterials([]);
-      }
-    };
-
-    loadOffline();
-
-    window.addEventListener(
-      "offline_queue_updated",
-      loadOffline
-    );
-
-    return () => {
-      window.removeEventListener(
-        "offline_queue_updated",
-        loadOffline
-      );
-    };
-  }, [projectId]);
-
-  // ONLINE / OFFLINE STATUS
-  useEffect(() => {
-    const updateStatus = () => {
-      setIsOffline(!navigator.onLine);
-    };
-
-    updateStatus();
-
-    window.addEventListener("online", updateStatus);
-    window.addEventListener("offline", updateStatus);
-
-    return () => {
-      window.removeEventListener(
-        "online",
-        updateStatus
-      );
-
-      window.removeEventListener(
-        "offline",
-        updateStatus
-      );
-    };
-  }, []);
-
-  // AUTO SYNC WHEN BACK ONLINE
-  useEffect(() => {
-    const syncOfflineMaterials = async () => {
-      if (!navigator.onLine) return;
-
-      const queue = JSON.parse(
-        localStorage.getItem(
-          "offline_materials_queue"
-        ) || "[]"
-      );
-
-      if (queue.length === 0) return;
-
-      const remaining = [];
-
-      for (const material of queue) {
-        try {
-          await createMaterial({
-            projectId:
-              material.projectId,
-
-            materialName:
-              material.materialName,
-
-            quantity:
-              material.quantity,
-
-            unit: material.unit,
-
-            cost: material.cost,
-
-            purchasedFrom:
-              material.purchasedFrom ||
-              "",
-
-            purchaserName:
-              material.purchaserName,
-
-            clerkId:
-              material.clerkId,
-
-            notes:
-              material.notes,
-
-            synced: true,
-            createdAt: material.createdAt || Date.now(),
-          });
-        } catch (err) {
-          console.error(
-            "Sync failed:",
-            err
-          );
-
-          remaining.push(material);
-        }
-      }
-
-      localStorage.setItem(
-        "offline_materials_queue",
-        JSON.stringify(remaining)
-      );
-
-      window.dispatchEvent(
-        new Event("offline_queue_updated")
-      );
-    };
-
-    syncOfflineMaterials();
-
-    window.addEventListener(
-      "online",
-      syncOfflineMaterials
-    );
-
-    return () => {
-      window.removeEventListener(
-        "online",
-        syncOfflineMaterials
-      );
-    };
-  }, [createMaterial]);
 
   if (project === undefined) {
     return (
@@ -186,36 +33,34 @@ export default function ProjectPage() {
     );
   }
 
-  // REMOVE DUPLICATES AFTER SYNC
-  const materials = [
-    ...offlineMaterials.filter(
-      (offline) =>
-        !(dbMaterials || []).some(
-          (db) =>
-            db.createdAt ===
-            offline.createdAt
-        )
-    ),
-    ...(dbMaterials || []),
-  ];
+  const stats = useMemo(() => {
+    const list = materials || [];
+    if (list.length === 0) return null;
 
-  const totalCost = materials.reduce(
+    const totalCost = list.reduce((sum, m) => sum + m.cost, 0);
+    const avgCost = totalCost / list.length;
+    const mostExpensive = [...list].sort((a, b) => b.cost - a.cost)[0];
+
+    const byMaterial: Record<string, number> = {};
+    const bySupplier: Record<string, number> = {};
+    list.forEach((m) => {
+      byMaterial[m.materialName] = (byMaterial[m.materialName] || 0) + m.quantity;
+      bySupplier[m.purchasedFrom] = (bySupplier[m.purchasedFrom] || 0) + m.cost;
+    });
+
+    const topMaterial = Object.entries(byMaterial).sort((a, b) => b[1] - a[1])[0];
+    const topSupplier = Object.entries(bySupplier).sort((a, b) => b[1] - a[1])[0];
+
+    return { totalCost, avgCost, mostExpensive, totalCount: list.length, topMaterial, topSupplier };
+  }, [materials]);
+
+  const totalCost = (materials || []).reduce(
     (sum, mat) => sum + mat.cost,
     0
   );
 
   return (
-
     <div className="space-y-12">
-
-
-      {/* OFFLINE BAR */}
-      {isOffline && (
-        <div className="bg-red-600 text-white p-4 text-center font-bold uppercase tracking-widest shadow-lg">
-          You are offline. Materials will save locally and sync automatically.
-        </div>
-      )}
-
       <div className="border-b-4 border-black pb-8">
         <div className="flex justify-between items-start mb-4">
           <div>
@@ -253,6 +98,37 @@ export default function ProjectPage() {
         </div>
       </div>
 
+      {stats && (
+        <div>
+          <h3 className="text-2xl font-black uppercase tracking-tighter mb-4">Analytics</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="border-2 border-black p-4 bg-white">
+              <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-1">Total Entries</p>
+              <p className="text-2xl font-black">{stats.totalCount}</p>
+            </div>
+            <div className="border-2 border-black p-4 bg-white">
+              <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-1">Avg Cost</p>
+              <p className="text-2xl font-black">KSh {stats.avgCost.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
+            </div>
+            <div className="border-2 border-black p-4 bg-white">
+              <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-1">Most Expensive</p>
+              <p className="text-lg font-black uppercase truncate">{stats.mostExpensive.materialName}</p>
+              <p className="text-sm font-bold">KSh {stats.mostExpensive.cost.toLocaleString()}</p>
+            </div>
+            <div className="border-2 border-black p-4 bg-white">
+              <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-1">Highest Qty</p>
+              <p className="text-lg font-black uppercase truncate">{stats.topMaterial[0]}</p>
+              <p className="text-sm font-bold">{stats.topMaterial[1].toLocaleString()} total</p>
+            </div>
+            <div className="border-2 border-black p-4 bg-white col-span-2 md:col-span-2">
+              <p className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-1">Top Supplier</p>
+              <p className="text-lg font-black uppercase truncate">{stats.topSupplier[0]}</p>
+              <p className="text-sm font-bold">KSh {stats.topSupplier[1].toLocaleString()} spent</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div>
         <div className="flex justify-between items-end mb-6">
           <h3 className="text-3xl font-black uppercase tracking-tighter">
@@ -267,7 +143,7 @@ export default function ProjectPage() {
           </Link>
         </div>
 
-        {materials.length === 0 ? (
+        {!materials || materials.length === 0 ? (
           <div className="text-center py-16 border-2 border-dashed border-black">
             <p className="font-bold uppercase tracking-widest mb-4">
               No Materials Logged Yet
@@ -278,8 +154,8 @@ export default function ProjectPage() {
             </p>
           </div>
         ) : (
-          <div className="border-2 border-black overflow-hidden bg-white shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
-            <table className="w-full text-left border-collapse">
+          <div className="border-2 border-black overflow-x-auto bg-white shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]">
+            <table className="w-full text-left border-collapse min-w-[800px]">
               <thead>
                 <tr className="bg-slate-100 border-b-2 border-black">
                   <th className="p-4 font-bold uppercase tracking-widest text-sm">
@@ -304,10 +180,6 @@ export default function ProjectPage() {
 
                   <th className="p-4 font-bold uppercase tracking-widest text-sm">
                     Date
-                  </th>
-
-                  <th className="p-4 font-bold uppercase tracking-widest text-sm">
-                    Status
                   </th>
                 </tr>
               </thead>
@@ -346,18 +218,6 @@ export default function ProjectPage() {
                       {new Date(
                         mat.createdAt
                       ).toLocaleDateString()}
-                    </td>
-
-                    <td className="p-4 font-bold text-xs uppercase">
-                      {mat.synced ? (
-                        <span className="text-green-600">
-                          Synced
-                        </span>
-                      ) : (
-                        <span className="text-orange-500">
-                          Draft
-                        </span>
-                      )}
                     </td>
                   </tr>
                 ))}

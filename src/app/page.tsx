@@ -14,7 +14,7 @@ export default function Home() {
       <div className="flex flex-col items-center justify-center min-h-[60vh]">
         <h2 className="text-3xl font-black uppercase mb-4 tracking-tighter">Welcome to Firm OS</h2>
         <p className="text-gray-500 mb-8 max-w-md text-center">
-          Sign in to access projects, sites, and materials. Designed for extreme durability and offline resilience.
+          Sign in to access projects, sites, and materials.
         </p>
       </div>
     );

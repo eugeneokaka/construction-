@@ -3,8 +3,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { ClerkProvider, SignInButton, SignUpButton, UserButton, Show } from '@clerk/nextjs'
 import "./globals.css";
 import { ConvexClientProvider } from "./ConvexClientProvider";
-import { OfflineBanner } from "./OfflineBanner";
-import { SyncManager } from "./SyncManager";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,7 +30,6 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <ClerkProvider>
-          <OfflineBanner />
           <header className="flex justify-between items-center p-6 border-b-2 border-black bg-white">
             <h1 className="text-2xl font-bold tracking-tight uppercase text-black">Firm OS</h1>
             <div>
@@ -46,10 +43,7 @@ export default function RootLayout({
             </div>
           </header>
           <main className="max-w-6xl mx-auto p-6">
-            <ConvexClientProvider>
-              <SyncManager />
-              {children}
-            </ConvexClientProvider>
+            <ConvexClientProvider>{children}</ConvexClientProvider>
           </main>
         </ClerkProvider>
       </body>
